@@ -64,10 +64,12 @@ export default function SalesPage() {
 
   useEffect(() => {
     const stopScanner = listenBarcode((code) => {
-      addProductToSale(products.find((p) => p.barcode === code));
+      const product = products.find((p) => p.barcodes?.includes(code));
+      addProductToSale(product);
     });
     return () => stopScanner && stopScanner();
   }, [products]);
+  
 
   // Fonction pour recalculer le total, le coût et le bénéfice
   const recalcTotals = (productList) => {

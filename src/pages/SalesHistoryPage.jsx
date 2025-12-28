@@ -38,6 +38,7 @@ import {
 export default function SalesHistoryPage() {
   const [sales, setSales] = useState([]);
   const [filterStatus, setFilterStatus] = useState("");
+  const [searchBuyer, setSearchBuyer] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [openDialog, setOpenDialog] = useState(false);
@@ -71,10 +72,15 @@ export default function SalesHistoryPage() {
     if (start && saleDate < start) return false;
     if (end && saleDate > end) return false;
 
+    if (
+      searchBuyer &&
+      !s.buyerName?.toLowerCase().includes(searchBuyer.toLowerCase())
+    )
+      return false;
+
     return true;
   });
 
-  // Calcul des totaux pour la période
   const periodTotals = filteredSales.reduce(
     (totals, sale) => {
       return {
@@ -236,7 +242,6 @@ export default function SalesHistoryPage() {
             ],
           })
       ),
-      // Ligne des totaux
       new WordTableRow({
         children: [
           new WordTableCell({
@@ -325,6 +330,7 @@ export default function SalesHistoryPage() {
               <MenuItem value="completement payer">Completement payé</MenuItem>
             </TextField>
           </Grid>
+
           <Grid item xs={12} md={3}>
             <TextField
               fullWidth
@@ -336,6 +342,7 @@ export default function SalesHistoryPage() {
               onChange={(e) => setStartDate(e.target.value)}
             />
           </Grid>
+
           <Grid item xs={12} md={3}>
             <TextField
               fullWidth
@@ -347,6 +354,17 @@ export default function SalesHistoryPage() {
               onChange={(e) => setEndDate(e.target.value)}
             />
           </Grid>
+
+          <Grid item xs={12} md={3}>
+            <TextField
+              fullWidth
+              label="Recherche par acheteur"
+              size="small"
+              value={searchBuyer}
+              onChange={(e) => setSearchBuyer(e.target.value)}
+            />
+          </Grid>
+
           <Grid item xs={12} md={3}>
             <Button
               fullWidth
@@ -361,6 +379,7 @@ export default function SalesHistoryPage() {
         </Grid>
       </Card>
 
+      {/* Table des ventes */}
       <TableContainer component={Paper} elevation={2}>
         <Table>
           <TableHead sx={{ backgroundColor: "primary.main" }}>
@@ -409,6 +428,7 @@ export default function SalesHistoryPage() {
               </TableCell>
             </TableRow>
           </TableHead>
+
           <TableBody>
             {filteredSales.length === 0 ? (
               <TableRow>
@@ -419,158 +439,98 @@ export default function SalesHistoryPage() {
                 </TableCell>
               </TableRow>
             ) : (
-              <>
-                {filteredSales.map((sale, index) => {
-                  const remaining = (sale.total || 0) - (sale.payed || 0);
-                  const benefit = sale.totalBenefit || 0;
+              filteredSales.map((sale, index) => {
+                const remaining = (sale.total || 0) - (sale.payed || 0);
+                const benefit = sale.totalBenefit || 0;
 
-                  return (
-                    <TableRow key={index} hover>
-                      <TableCell>
-                        <Typography variant="body2">
-                          {formatDate(sale.date)}
-                        </Typography>
-                      </TableCell>
-                      <TableCell>
-                        <Typography fontWeight="medium">
-                          {sale.buyerName || "Anonyme"}
-                        </Typography>
-                      </TableCell>
-                      <TableCell>
-                        <Tooltip
-                          title={sale.products
-                            ?.map((p) => `${p.name} (${p.quantity}x)`)
-                            .join(", ")}
-                        >
-                          <Typography
-                            variant="body2"
-                            noWrap
-                            sx={{ maxWidth: 200 }}
-                          >
-                            {sale.products
-                              ?.slice(0, 2)
-                              .map((p) => `${p.name} (${p.quantity}x)`)
-                              .join(", ")}
-                            {sale.products?.length > 2 && "..."}
-                          </Typography>
-                        </Tooltip>
-                      </TableCell>
-                      <TableCell align="right">
-                        <Typography fontWeight="bold" color="primary">
-                          {sale.total?.toFixed(2)} DA
-                        </Typography>
-                      </TableCell>
-                      <TableCell align="right">
-                        <Typography fontWeight="bold" color="success.main">
-                          {benefit.toFixed(2)} DA
-                        </Typography>
-                      </TableCell>
-                      <TableCell align="right">
-                        <Typography color="text.secondary">
-                          {sale.payed?.toFixed(2)} DA
-                        </Typography>
-                      </TableCell>
-                      <TableCell align="right">
+                return (
+                  <TableRow key={index} hover>
+                    <TableCell>{formatDate(sale.date)}</TableCell>
+                    <TableCell>{sale.buyerName || "Anonyme"}</TableCell>
+                    <TableCell>
+                      <Tooltip
+                        title={sale.products
+                          ?.map((p) => `${p.name} (${p.quantity}x)`)
+                          .join(", ")}
+                      >
                         <Typography
-                          fontWeight={remaining > 0 ? "bold" : "normal"}
-                          color={remaining > 0 ? "error" : "success"}
+                          variant="body2"
+                          noWrap
+                          sx={{ maxWidth: 200 }}
                         >
-                          {remaining.toFixed(2)} DA
+                          {sale.products
+                            ?.slice(0, 2)
+                            .map((p) => `${p.name} (${p.quantity}x)`)
+                            .join(", ")}
+                          {sale.products?.length > 2 && "..."}
                         </Typography>
-                      </TableCell>
-                      <TableCell>
-                        <Chip
-                          label={sale.statu}
-                          color={getStatusColor(sale.statu)}
-                          size="small"
-                        />
-                      </TableCell>
-                      <TableCell align="center">
-                        <Box
-                          sx={{
-                            display: "flex",
-                            gap: 1,
-                            justifyContent: "center",
-                          }}
-                        >
-                          {(sale.statu === "non-payer" ||
-                            sale.statu === "partiellement payer") && (
-                            <Tooltip title="Ajouter paiement">
-                              <IconButton
-                                size="small"
-                                color="primary"
-                                onClick={() => handleAddPayment(sale)}
-                              >
-                                <Add fontSize="small" />
-                              </IconButton>
-                            </Tooltip>
-                          )}
-                          <Tooltip title="Supprimer">
+                      </Tooltip>
+                    </TableCell>
+                    <TableCell align="right">
+                      {sale.total?.toFixed(2)} DA
+                    </TableCell>
+                    <TableCell align="right" sx={{ color: "success.main" }}>
+                      {benefit.toFixed(2)} DA
+                    </TableCell>
+                    <TableCell align="right">
+                      {sale.payed?.toFixed(2)} DA
+                    </TableCell>
+                    <TableCell
+                      align="right"
+                      sx={{
+                        color: remaining > 0 ? "error.main" : "success.main",
+                        fontWeight: remaining > 0 ? "bold" : "normal",
+                      }}
+                    >
+                      {remaining.toFixed(2)} DA
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        label={sale.statu}
+                        color={getStatusColor(sale.statu)}
+                        size="small"
+                      />
+                    </TableCell>
+                    <TableCell align="center">
+                      <Box
+                        sx={{
+                          display: "flex",
+                          gap: 1,
+                          justifyContent: "center",
+                        }}
+                      >
+                        {(sale.statu === "non-payer" ||
+                          sale.statu === "partiellement payer") && (
+                          <Tooltip title="Ajouter paiement">
                             <IconButton
                               size="small"
-                              color="error"
-                              onClick={() => handleDeleteSale(sale)}
+                              color="primary"
+                              onClick={() => handleAddPayment(sale)}
                             >
-                              <Delete fontSize="small" />
+                              <Add fontSize="small" />
                             </IconButton>
                           </Tooltip>
-                        </Box>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-
-                {/* Ligne des totaux */}
-                <TableRow
-                  sx={{
-                    backgroundColor: "grey.100",
-                    "&:hover": { backgroundColor: "grey.200" },
-                  }}
-                >
-                  <TableCell colSpan={3} align="center">
-                    <Typography variant="h6" fontWeight="bold">
-                      TOTAUX DE LA PÉRIODE
-                    </Typography>
-                    <Typography variant="caption">
-                      {periodTotals.saleCount} ventes
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="right">
-                    <Typography variant="h6" fontWeight="bold" color="primary">
-                      {periodTotals.totalSales.toFixed(2)} DA
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="right">
-                    <Typography
-                      variant="h6"
-                      fontWeight="bold"
-                      color="success.main"
-                    >
-                      {periodTotals.totalBenefit.toFixed(2)} DA
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="right">
-                    <Typography variant="h6" color="text.secondary">
-                      {periodTotals.totalPaid.toFixed(2)} DA
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="right">
-                    <Typography variant="h6" fontWeight="bold" color="error">
-                      {periodTotals.totalRemaining.toFixed(2)} DA
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Chip label="RÉSUMÉ" color="primary" variant="outlined" />
-                  </TableCell>
-                  <TableCell></TableCell>
-                </TableRow>
-              </>
+                        )}
+                        <Tooltip title="Supprimer">
+                          <IconButton
+                            size="small"
+                            color="error"
+                            onClick={() => handleDeleteSale(sale)}
+                          >
+                            <Delete fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </Box>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
             )}
           </TableBody>
         </Table>
       </TableContainer>
 
-      {/* Dialog pour ajouter paiement */}
+      {/* Dialog Ajouter paiement */}
       <Dialog
         open={openDialog}
         onClose={() => setOpenDialog(false)}
@@ -590,7 +550,6 @@ export default function SalesHistoryPage() {
                     {selectedSale.buyerName || "Anonyme"}
                   </Typography>
                 </Grid>
-
                 <Grid item xs={6}>
                   <Typography variant="body2" color="text.secondary">
                     Total:

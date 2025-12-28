@@ -28,6 +28,15 @@ import {
   InputAdornment,
   Tooltip,
   alpha,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
+  List,
+  ListItem,
+  ListItemText,
+  ListItemSecondaryAction,
+  OutlinedInput,
 } from "@mui/material";
 import {
   Delete,
@@ -44,6 +53,7 @@ import {
   AttachMoney,
   TrendingUp,
   Warning,
+  Close,
 } from "@mui/icons-material";
 import { listenBarcode } from "./../utils/helper";
 
@@ -54,15 +64,16 @@ export default function StockPage() {
   const [openDialog, setOpenDialog] = useState(false);
   const [editingIndex, setEditingIndex] = useState(null);
   const [form, setForm] = useState({
-    id: "", // 👈 ID UNIQUE
+    id: "",
     name: "",
     purchasePrice: "",
     sellingPrice: "",
     currentQuantity: "",
     alertQuantity: "",
     expiry: "",
-    barcode: "",
+    barcodes: [], // 👈 Maintenant un tableau de codes-barres
   });
+  const [newBarcode, setNewBarcode] = useState(""); // Pour l'ajout de nouveau code-barres
 
   useEffect(() => {
     const storedProducts = localStorage.getItem("products");
@@ -77,7 +88,8 @@ export default function StockPage() {
     if (openDialog || filterBy === "barcode") {
       const stopScanner = listenBarcode((code) => {
         if (openDialog) {
-          setForm((prev) => ({ ...prev, barcode: code }));
+          // Si on est dans le dialog, on l'ajoute au formulaire
+          handleAddBarcode(code);
         } else if (filterBy === "barcode") {
           setFilter(code);
         }
@@ -92,47 +104,82 @@ export default function StockPage() {
       setEditingIndex(index);
     } else {
       setForm({
-        id: uuidv4(), // 👈 UUID généré ici
+        id: uuidv4(),
         name: "",
         purchasePrice: "",
         sellingPrice: "",
         currentQuantity: "",
         alertQuantity: "5",
         expiry: "",
-        barcode: "",
+        barcodes: [], // Tableau vide pour nouveau produit
       });
-
       setEditingIndex(null);
     }
+    setNewBarcode(""); // Réinitialiser le champ de saisie
     setOpenDialog(true);
   };
 
   const handleCloseDialog = () => setOpenDialog(false);
+
   const handleChange = (e) =>
     setForm({ ...form, [e.target.name]: e.target.value });
+
+  // Fonction pour ajouter un code-barres
+  const handleAddBarcode = (barcode) => {
+    if (barcode && !form.barcodes.includes(barcode)) {
+      setForm({
+        ...form,
+        barcodes: [...form.barcodes, barcode],
+      });
+      setNewBarcode(""); // Réinitialiser le champ
+    }
+  };
+
+  // Fonction pour supprimer un code-barres
+  const handleRemoveBarcode = (barcodeToRemove) => {
+    setForm({
+      ...form,
+      barcodes: form.barcodes.filter((barcode) => barcode !== barcodeToRemove),
+    });
+  };
+
   const handleSave = () => {
+    // Validation: au moins un code-barres requis
+    if (form.barcodes.length === 0) {
+      alert("Veuillez ajouter au moins un code-barres");
+      return;
+    }
+
     if (editingIndex !== null) {
       const updatedProducts = [...products];
-      updatedProducts[editingIndex] = form; // id conservé
+      updatedProducts[editingIndex] = form;
       setProducts(updatedProducts);
     } else {
-      setProducts([...products, form]); // id déjà généré
+      setProducts([...products, form]);
     }
     setOpenDialog(false);
   };
 
   const handleDelete = (index) =>
     setProducts(products.filter((_, i) => i !== index));
+
   const handleFilterByChange = (_, newFilterBy) => {
     if (newFilterBy) setFilterBy(newFilterBy);
     setFilter("");
   };
 
-  const filteredProducts = products.filter((p) =>
-    filterBy === "name"
-      ? p.name.toLowerCase().includes(filter.toLowerCase())
-      : p.barcode.includes(filter)
-  );
+  // Filtrer les produits en fonction des codes-barres
+  const filteredProducts = products.filter((p) => {
+    if (filterBy === "name") {
+      return p.name.toLowerCase().includes(filter.toLowerCase());
+    } else if (filterBy === "barcode") {
+      // Vérifier si le filtre correspond à n'importe quel code-barres
+      return p.barcodes.some((barcode) =>
+        barcode.toLowerCase().includes(filter.toLowerCase())
+      );
+    }
+    return true;
+  });
 
   const getTotalStockValue = () => {
     return products.reduce((total, product) => {
@@ -335,9 +382,9 @@ export default function StockPage() {
         elevation={2}
         sx={{
           borderRadius: 3,
-          overflow: "hidden",
           border: "1px solid",
           borderColor: "divider",
+          overflow: "auto",
         }}
       >
         <Table>
@@ -410,7 +457,12 @@ export default function StockPage() {
               <TableCell sx={{ fontWeight: "bold", py: 2 }}>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                   <QrCodeScanner fontSize="small" />
-                  Code-barres
+                  Codes-barres (
+                  {filteredProducts.reduce(
+                    (total, p) => total + p.barcodes.length,
+                    0
+                  )}
+                  )
                 </Box>
               </TableCell>
               <TableCell align="center" sx={{ fontWeight: "bold", py: 2 }}>
@@ -510,17 +562,51 @@ export default function StockPage() {
                       )}
                     </TableCell>
                     <TableCell sx={{ py: 2 }}>
-                      <Box
-                        sx={{
-                          fontFamily: "monospace",
-                          bgcolor: "grey.100",
-                          px: 1,
-                          py: 0.5,
-                          borderRadius: 1,
-                          display: "inline-block",
-                        }}
-                      >
-                        {product.barcode}
+                      <Box sx={{ maxWidth: 200 }}>
+                        {product.barcodes && product.barcodes.length > 0 ? (
+                          <Box>
+                            <Typography
+                              variant="body2"
+                              color="text.secondary"
+                              gutterBottom
+                            >
+                              {product.barcodes.length} code(s)
+                            </Typography>
+                            <Box
+                              sx={{
+                                display: "flex",
+                                flexWrap: "wrap",
+                                gap: 0.5,
+                              }}
+                            >
+                              {product.barcodes
+                                .slice(0, 3)
+                                .map((barcode, idx) => (
+                                  <Chip
+                                    key={idx}
+                                    label={barcode}
+                                    size="small"
+                                    sx={{
+                                      fontFamily: "monospace",
+                                      bgcolor: "grey.100",
+                                      maxWidth: 120,
+                                    }}
+                                  />
+                                ))}
+                              {product.barcodes.length > 3 && (
+                                <Chip
+                                  label={`+${product.barcodes.length - 3}`}
+                                  size="small"
+                                  color="primary"
+                                />
+                              )}
+                            </Box>
+                          </Box>
+                        ) : (
+                          <Typography variant="body2" color="text.secondary">
+                            Aucun code-barres
+                          </Typography>
+                        )}
                       </Box>
                     </TableCell>
                     <TableCell align="center" sx={{ py: 2 }}>
@@ -740,30 +826,94 @@ export default function StockPage() {
             </Grid>
 
             <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Code-barres"
-                name="barcode"
-                value={form.barcode}
-                onChange={handleChange}
-                variant="outlined"
-                size="small"
-                placeholder="Scannez ou entrez le code-barres"
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <QrCodeScanner fontSize="small" color="action" />
-                    </InputAdornment>
-                  ),
-                  sx: { fontFamily: "monospace" },
-                }}
-              />
+              <Typography variant="subtitle2" gutterBottom sx={{ mt: 1 }}>
+                Codes-barres ({form.barcodes ? form.barcodes.length : 0})
+              </Typography>
+
+              {/* Liste des codes-barres existants */}
+              {form.barcodes && form.barcodes.length > 0 && (
+                <List dense sx={{ mb: 2, bgcolor: "grey.50", borderRadius: 1 }}>
+                  {form.barcodes.map((barcode, index) => (
+                    <ListItem
+                      key={index}
+                      sx={{
+                        borderBottom:
+                          index < form.barcodes.length - 1
+                            ? "1px solid"
+                            : "none",
+                        borderColor: "divider",
+                      }}
+                    >
+                      <ListItemText
+                        primary={
+                          <Typography
+                            sx={{
+                              fontFamily: "monospace",
+                              fontWeight: "medium",
+                            }}
+                          >
+                            {barcode}
+                          </Typography>
+                        }
+                      />
+                      <ListItemSecondaryAction>
+                        <IconButton
+                          edge="end"
+                          size="small"
+                          onClick={() => handleRemoveBarcode(barcode)}
+                          color="error"
+                        >
+                          <Close fontSize="small" />
+                        </IconButton>
+                      </ListItemSecondaryAction>
+                    </ListItem>
+                  ))}
+                </List>
+              )}
+
+              {/* Champ pour ajouter un nouveau code-barres */}
+              <Grid container spacing={1} alignItems="center">
+                <Grid item xs={9}>
+                  <TextField
+                    fullWidth
+                    size="small"
+                    value={newBarcode}
+                    onChange={(e) => setNewBarcode(e.target.value)}
+                    onKeyPress={(e) => {
+                      if (e.key === "Enter") {
+                        handleAddBarcode(newBarcode);
+                      }
+                    }}
+                    placeholder="Saisir ou scanner un code-barres"
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <QrCodeScanner fontSize="small" color="action" />
+                        </InputAdornment>
+                      ),
+                      sx: { fontFamily: "monospace" },
+                    }}
+                  />
+                </Grid>
+                <Grid item xs={3}>
+                  <Button
+                    fullWidth
+                    variant="outlined"
+                    onClick={() => handleAddBarcode(newBarcode)}
+                    disabled={!newBarcode.trim()}
+                    sx={{ height: "40px" }}
+                  >
+                    Ajouter
+                  </Button>
+                </Grid>
+              </Grid>
+
               <Typography
                 variant="caption"
                 color="text.secondary"
-                sx={{ mt: 0.5, ml: 1 }}
+                sx={{ mt: 0.5, ml: 1, display: "block" }}
               >
-                ⓘ Scannez avec votre lecteur de code-barres
+                ⓘ Scannez avec votre lecteur ou saisissez manuellement
               </Typography>
             </Grid>
           </Grid>
@@ -779,6 +929,7 @@ export default function StockPage() {
           <Button
             onClick={handleSave}
             variant="contained"
+            disabled={!form.barcodes || form.barcodes.length === 0}
             sx={{ borderRadius: 2, px: 4 }}
           >
             {editingIndex !== null ? "Mettre à jour" : "Ajouter"}
